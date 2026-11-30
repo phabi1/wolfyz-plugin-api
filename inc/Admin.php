@@ -9,6 +9,10 @@ class Admin
     {
         add_action('admin_menu', [$this, 'registerMenu']);
         add_action('admin_init', [$this, 'registerSettings']);
+        // New credentials: the cached token belongs to the old ones.
+        foreach (['wolf_api_client_id', 'wolf_api_client_secret', 'wolf_api_sandbox'] as $option) {
+            add_action('update_option_' . $option, [TokenProvider::class, 'forget']);
+        }
     }
 
     public function registerMenu()
@@ -25,7 +29,13 @@ class Admin
 
     public function registerSettings()
     {
-        register_setting('wolf_api_settings', 'wolf_api_key');
+        register_setting('wolf_api_settings', 'wolf_api_client_id');
+        register_setting('wolf_api_settings', 'wolf_api_client_secret', [
+            // Empty field: keep the stored secret (it is never displayed).
+            'sanitize_callback' => fn ($value) => ($value === '' || $value === null)
+                ? get_option('wolf_api_client_secret', '')
+                : $value,
+        ]);
         register_setting('wolf_api_settings', 'wolf_api_sandbox');
 
         add_settings_section(
@@ -36,9 +46,17 @@ class Admin
         );
 
         add_settings_field(
-            'wolf_api_api_key',
-            'API Key',
-            [$this, 'renderApiKeyField'],
+            'wolf_api_client_id',
+            'Client ID',
+            [$this, 'renderClientIdField'],
+            'wolf_api_settings',
+            'wolf_api_settings'
+        );
+
+        add_settings_field(
+            'wolf_api_client_secret',
+            'Client secret',
+            [$this, 'renderClientSecretField'],
             'wolf_api_settings',
             'wolf_api_settings'
         );
@@ -54,7 +72,8 @@ class Admin
 
     public function renderApiSectionText()
     {
-        echo '<p>Enter your HelloAsso API credentials below.</p>';
+        echo '<p>OAuth client of the website on the auth server (client_credentials grant, role "Site web"). '
+            . 'Leave empty to use the client of the OpenID Connect login plugin.</p>';
     }
 
     public function renderOrganizationSectionText()
@@ -62,10 +81,16 @@ class Admin
         echo '<p>Enter your HelloAsso organization slug (the part after helloasso.com/ in your URL).</p>';
     }
 
-    public function renderApiKeyField()
+    public function renderClientIdField()
     {
-        $apiKey = get_option('wolf_api_key', '');
-        echo '<input type="text" name="wolf_api_key" value="' . esc_attr($apiKey) . '" class="regular-text">';
+        $clientId = get_option('wolf_api_client_id', '');
+        echo '<input type="text" name="wolf_api_client_id" value="' . esc_attr($clientId) . '" class="regular-text" placeholder="wordpress">';
+    }
+
+    public function renderClientSecretField()
+    {
+        $placeholder = get_option('wolf_api_client_secret', '') !== '' ? 'Unchanged' : '';
+        echo '<input type="password" name="wolf_api_client_secret" value="" class="regular-text" autocomplete="new-password" placeholder="' . esc_attr($placeholder) . '">';
     }
 
     public function renderSandboxField()
