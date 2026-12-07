@@ -26,20 +26,19 @@ class TokenProvider
 
     /**
      * Client id and secret of the wolf-api settings, or by default those of the
-     * OpenID Connect login plugin (same "wordpress" client).
+     * wolf-auth login plugin (same "wordpress" client).
      */
     public static function fromSettings(string $authBaseUri): self
     {
-        $oidc = get_option('openid_connect_generic_settings', []);
-        $oidc = is_array($oidc) ? $oidc : [];
+        $login = function_exists('wolf_auth_client_credentials') ? wolf_auth_client_credentials() : [];
 
         $clientId = (string) get_option('wolf_api_client_id', '');
         $clientSecret = (string) get_option('wolf_api_client_secret', '');
 
         return new self(
             rtrim($authBaseUri, '/') . '/oidc/token',
-            $clientId !== '' ? $clientId : (string) ($oidc['client_id'] ?? 'wordpress'),
-            $clientSecret !== '' ? $clientSecret : (string) ($oidc['client_secret'] ?? ''),
+            $clientId !== '' ? $clientId : (string) (($login['client_id'] ?? '') ?: 'wordpress'),
+            $clientSecret !== '' ? $clientSecret : (string) ($login['client_secret'] ?? ''),
         );
     }
 
